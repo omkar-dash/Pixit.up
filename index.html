@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0d0d0d" />
+  <meta name="description" content="Pixit.up – GPU & CPU accelerated image enhancement" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Pixit.up" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="icon" href="icons/icon-192.png" />
+  <title>Pixit.up — Image Enhancer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg:#0d0d0d; --surface:#161616; --surface2:#1e1e1e;
+      --border:rgba(255,255,255,0.07); --border-hi:rgba(255,255,255,0.14);
+      --text:#d4d4d4; --muted:#525252; --white:#f0f0f0;
+      --radius:14px; --r-sm:8px;
+      --font:'DM Sans',sans-serif; --mono:'DM Mono',monospace;
+    }
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    html{scroll-behavior:smooth}
+    body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100dvh;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+    body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+      background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+      opacity:0.025}
+    .wrap{position:relative;z-index:1;max-width:1060px;margin:0 auto;padding:clamp(20px,4vw,44px);display:flex;flex-direction:column;min-height:100dvh}
+    header{display:flex;align-items:center;justify-content:space-between;padding-bottom:36px}
+    .logo{display:flex;align-items:baseline;gap:2px}
+    .logo-main{font-size:1.4rem;font-weight:600;color:var(--white);letter-spacing:-0.03em}
+    .logo-dot{color:var(--muted);font-size:1.4rem;font-weight:300}
+    .gpu-pill{font-family:var(--mono);font-size:0.67rem;color:var(--muted);border:1px solid var(--border);border-radius:100px;padding:5px 13px;display:flex;align-items:center;gap:7px}
+    .gpu-dot{width:6px;height:6px;border-radius:50%;background:#444;animation:blink 3s ease-in-out infinite}
+    .gpu-dot.active{background:#888}
+    @keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}
+    .hero{padding-bottom:38px;text-align:center}
+    .hero h1{font-size:clamp(2.1rem,5vw,3.5rem);font-weight:300;letter-spacing:-0.04em;color:var(--white);line-height:1.1;margin-bottom:10px}
+    .hero h1 strong{font-weight:600}
+    .hero p{font-family:var(--mono);font-size:0.72rem;color:var(--muted);letter-spacing:0.04em}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;flex:1}
+    @media(max-width:700px){.grid{grid-template-columns:1fr}}
+    .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;transition:border-color 0.25s}
+    .card:hover{border-color:var(--border-hi)}
+    .card-head{padding:15px 20px 13px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+    .card-head-icon{width:26px;height:26px;border-radius:7px;background:var(--surface2);display:grid;place-items:center;font-size:12px;color:var(--muted)}
+    .card-head-title{font-size:0.7rem;font-weight:500;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted)}
+    .card-body{padding:18px 20px}
+    .drop-zone{border:1px dashed var(--border-hi);border-radius:var(--r-sm);min-height:190px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;cursor:pointer;text-align:center;padding:24px;transition:all 0.2s ease;position:relative}
+    .drop-zone:hover,.drop-zone.drag-over{border-color:rgba(255,255,255,0.22);background:rgba(255,255,255,0.015)}
+    .drop-icon{font-size:2.2rem;opacity:0.3;transition:opacity 0.2s}
+    .drop-zone:hover .drop-icon{opacity:0.55}
+    .drop-title{font-size:0.87rem;font-weight:500;color:var(--text)}
+    .drop-sub{font-family:var(--mono);font-size:0.66rem;color:var(--muted)}
+    #fileInput{display:none}
+    .meta-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+    .meta-cell{background:var(--surface2);border:1px solid var(--border);border-radius:var(--r-sm);padding:10px 8px;text-align:center}
+    .meta-val{font-family:var(--mono);font-size:0.8rem;color:var(--text);display:block;margin-bottom:3px}
+    .meta-key{font-family:var(--mono);font-size:0.57rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em}
+    .sl-group{margin-bottom:13px}
+    .sl-label{font-family:var(--mono);font-size:0.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.07em;display:flex;justify-content:space-between;margin-bottom:8px}
+    .sl-val{color:var(--text)}
+    .sl-row{display:flex;align-items:center;gap:8px}
+    .sl-btn{width:26px;height:26px;flex-shrink:0;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--muted);font-size:1rem;cursor:pointer;display:grid;place-items:center;transition:all 0.15s;font-family:var(--mono);user-select:none;line-height:1}
+    .sl-btn:hover{background:var(--border-hi);color:var(--white)}
+    .sl-btn:active{transform:scale(0.9)}
+    input[type=range]{-webkit-appearance:none;appearance:none;flex:1;height:3px;background:var(--surface2);border-radius:2px;outline:none;cursor:pointer}
+    input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:var(--white);box-shadow:0 1px 6px rgba(0,0,0,0.5);transition:transform 0.15s}
+    input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.2)}
+    input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--white);border:none}
+    .chip-group{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px}
+    .chip{font-family:var(--mono);font-size:0.65rem;padding:5px 11px;border-radius:100px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;transition:all 0.15s}
+    .chip:hover{border-color:var(--border-hi);color:var(--text)}
+    .chip.active{border-color:rgba(255,255,255,0.28);background:rgba(255,255,255,0.05);color:var(--white)}
+    .sec-label{font-family:var(--mono);font-size:0.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.07em;display:block;margin-bottom:7px}
+    .sl-label-plain{font-family:var(--mono);font-size:0.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.07em;display:block;margin-bottom:7px;margin-top:14px}
+    select{width:100%;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:var(--r-sm);padding:9px 12px;font-family:var(--mono);font-size:0.72rem;cursor:pointer;outline:none;transition:border-color 0.2s;margin-bottom:14px}
+    select:focus{border-color:var(--border-hi)}
+    .btn-enhance{width:100%;padding:13px;font-family:var(--font);font-size:0.88rem;font-weight:500;background:var(--white);color:#0d0d0d;border:none;border-radius:var(--r-sm);cursor:pointer;transition:all 0.2s;letter-spacing:-0.01em;position:relative;overflow:hidden}
+    .btn-enhance:hover{background:#e8e8e8;transform:translateY(-1px)}
+    .btn-enhance:active{transform:scale(0.99)}
+    .btn-enhance:disabled{opacity:0.25;cursor:not-allowed;transform:none}
+    .btn-shine{position:absolute;top:0;left:-80%;width:50%;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,0.2),transparent);animation:shine 3s ease-in-out infinite}
+    @keyframes shine{0%{left:-80%}60%,100%{left:130%}}
+    .prog-wrap{display:none;margin-top:11px}
+    .prog-wrap.on{display:block}
+    .prog-bg{height:2px;border-radius:1px;background:var(--surface2);overflow:hidden;margin-bottom:7px}
+    .prog-fill{height:100%;width:0;background:var(--white);border-radius:1px;transition:width 0.3s ease}
+    .prog-text{font-family:var(--mono);font-size:0.63rem;color:var(--muted);display:flex;justify-content:space-between}
+    .preview-box{background:var(--surface2);border:1px solid var(--border);border-radius:var(--r-sm);min-height:190px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+    .preview-box img{max-width:100%;max-height:310px;object-fit:contain;border-radius:6px;display:block;margin:auto}
+    .p-badge{position:absolute;top:8px;left:8px;font-family:var(--mono);font-size:0.59rem;background:rgba(0,0,0,0.6);backdrop-filter:blur(6px);border:1px solid var(--border);border-radius:5px;padding:3px 8px;color:var(--muted)}
+    .p-dim{position:absolute;top:8px;right:8px;font-family:var(--mono);font-size:0.59rem;background:rgba(0,0,0,0.6);backdrop-filter:blur(6px);border:1px solid var(--border);border-radius:5px;padding:3px 8px;color:var(--text)}
+    .preview-empty{font-family:var(--mono);font-size:0.7rem;color:var(--muted);text-align:center;padding:40px}
+    .compare-wrap{display:none;position:relative;border-radius:var(--r-sm);overflow:hidden;user-select:none}
+    .compare-wrap.on{display:block}
+    .compare-canvas{display:block;width:100%;max-height:340px}
+    .c-line{position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,0.5);pointer-events:none}
+    .c-handle{position:absolute;top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:50%;background:var(--white);box-shadow:0 2px 10px rgba(0,0,0,0.5);display:grid;place-items:center;font-size:10px;color:#0d0d0d;cursor:col-resize;pointer-events:none}
+    .c-lbl{position:absolute;bottom:10px;font-family:var(--mono);font-size:0.59rem;background:rgba(0,0,0,0.65);padding:3px 8px;border-radius:4px;pointer-events:none}
+    .c-lbl-l{left:10px;color:var(--muted)}
+    .c-lbl-r{right:10px;color:var(--text)}
+    .out-metrics{display:none;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+    .out-metrics.on{display:grid}
+    .btn-dl{display:none;width:100%;margin-top:12px;padding:11px;font-family:var(--font);font-size:0.84rem;font-weight:500;background:transparent;color:var(--text);border:1px solid var(--border-hi);border-radius:var(--r-sm);cursor:pointer;transition:all 0.2s}
+    .btn-dl.on{display:block;animation:fadeUp 0.3s ease}
+    .btn-dl:hover{background:var(--surface2);color:var(--white)}
+    @keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1}}
+    footer{padding:28px 0 14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;font-family:var(--mono);font-size:0.63rem;color:var(--muted);border-top:1px solid var(--border);margin-top:28px}
+    .footer-tag{display:flex;align-items:center;gap:6px}
+    .footer-dot{width:4px;height:4px;border-radius:50%;background:var(--muted)}
+    .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(10px);background:var(--surface2);border:1px solid var(--border-hi);border-radius:100px;padding:9px 20px;font-family:var(--mono);font-size:0.7rem;color:var(--text);opacity:0;pointer-events:none;white-space:nowrap;z-index:999;transition:all 0.25s}
+    .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+  </style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="logo">
+      <span class="logo-main">Pixit</span><span class="logo-dot">.up</span>
+    </div>
+    <div class="gpu-pill">
+      <div class="gpu-dot" id="gpuDot"></div>
+      <span id="gpuStatus">Detecting…</span>
+    </div>
+  </header>
+
+  <div class="hero">
+    <h1>Enhance with <strong>local</strong><br>GPU &amp; CPU power</h1>
+    <p>Runs on local GPU &amp; CPU processing &nbsp;·&nbsp; zero cloud &nbsp;·&nbsp; any image size</p>
+  </div>
+
+  <div class="grid">
+
+    <!-- INPUT -->
+    <div class="card">
+      <div class="card-head">
+        <div class="card-head-icon">↑</div>
+        <span class="card-head-title">Input</span>
+      </div>
+      <div class="card-body">
+        <div class="drop-zone" id="dropZone">
+          <div class="drop-icon">⬡</div>
+          <div class="drop-title">Drop image here</div>
+          <div class="drop-sub">or click to browse · PNG · JPG · WEBP · BMP</div>
+          <input type="file" id="fileInput" accept="image/*" />
+        </div>
+        <div class="meta-row">
+          <div class="meta-cell"><span class="meta-val" id="mSizeVal">—</span><span class="meta-key">Size</span></div>
+          <div class="meta-cell"><span class="meta-val" id="mDimVal">—</span><span class="meta-key">Dimensions</span></div>
+          <div class="meta-cell"><span class="meta-val" id="mTypeVal">—</span><span class="meta-key">Format</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CONTROLS -->
+    <div class="card">
+      <div class="card-head">
+        <div class="card-head-icon">⊹</div>
+        <span class="card-head-title">Controls</span>
+      </div>
+      <div class="card-body">
+
+        <div class="sl-group">
+          <div class="sl-label">Sharpness <span class="sl-val" id="sharpVal">1.5</span></div>
+          <div class="sl-row">
+            <button class="sl-btn" data-target="sharp" data-dir="-1">−</button>
+            <input type="range" id="sharp" min="0" max="3" step="0.1" value="1.5" />
+            <button class="sl-btn" data-target="sharp" data-dir="1">+</button>
+          </div>
+        </div>
+
+        <div class="sl-group">
+          <div class="sl-label">Brightness <span class="sl-val" id="brightVal">1.0</span></div>
+          <div class="sl-row">
+            <button class="sl-btn" data-target="bright" data-dir="-1">−</button>
+            <input type="range" id="bright" min="0.5" max="2" step="0.05" value="1.0" />
+            <button class="sl-btn" data-target="bright" data-dir="1">+</button>
+          </div>
+        </div>
+
+        <div class="sl-group">
+          <div class="sl-label">Contrast <span class="sl-val" id="contrastVal">1.0</span></div>
+          <div class="sl-row">
+            <button class="sl-btn" data-target="contrast" data-dir="-1">−</button>
+            <input type="range" id="contrast" min="0.5" max="2" step="0.05" value="1.0" />
+            <button class="sl-btn" data-target="contrast" data-dir="1">+</button>
+          </div>
+        </div>
+
+        <div class="sl-group">
+          <div class="sl-label">Saturation <span class="sl-val" id="satVal">1.0</span></div>
+          <div class="sl-row">
+            <button class="sl-btn" data-target="sat" data-dir="-1">−</button>
+            <input type="range" id="sat" min="0" max="2.5" step="0.05" value="1.0" />
+            <button class="sl-btn" data-target="sat" data-dir="1">+</button>
+          </div>
+        </div>
+
+        <div class="sl-group">
+          <div class="sl-label">Denoise <span class="sl-val" id="denoiseVal">0.4</span></div>
+          <div class="sl-row">
+            <button class="sl-btn" data-target="denoise" data-dir="-1">−</button>
+            <input type="range" id="denoise" min="0" max="1" step="0.05" value="0.4" />
+            <button class="sl-btn" data-target="denoise" data-dir="1">+</button>
+          </div>
+        </div>
+
+        <div class="sl-group">
+          <div class="sl-label">Scale <span class="sl-val" id="scaleVal">2×</span></div>
+          <div class="sl-row">
+            <button class="sl-btn" data-target="scale" data-dir="-1">−</button>
+            <input type="range" id="scale" min="1" max="4" step="0.5" value="2" />
+            <button class="sl-btn" data-target="scale" data-dir="1">+</button>
+          </div>
+        </div>
+
+        <span class="sec-label">Preset</span>
+        <div class="chip-group" id="presets" style="margin-bottom:14px">
+          <button class="chip active" data-preset="auto">Auto</button>
+          <button class="chip" data-preset="portrait">Portrait</button>
+          <button class="chip" data-preset="landscape">Landscape</button>
+          <button class="chip" data-preset="document">Document</button>
+          <button class="chip" data-preset="night">Night</button>
+        </div>
+
+        <span class="sl-label-plain">Algorithm</span>
+        <select id="algo">
+          <option value="lanczos">Lanczos3 — CPU · Highest Quality</option>
+          <option value="bilinear">Bilinear — GPU · Fast</option>
+          <option value="bicubic">Bicubic — GPU · Balanced</option>
+          <option value="nearest">Nearest — GPU · Pixel Art</option>
+        </select>
+
+        <button class="btn-enhance" id="enhanceBtn" disabled>
+          <div class="btn-shine"></div>
+          Enhance Image
+        </button>
+
+        <div class="prog-wrap" id="progressWrap">
+          <div class="prog-bg"><div class="prog-fill" id="progressFill"></div></div>
+          <div class="prog-text">
+            <span id="progressLabel">Initialising…</span>
+            <span id="progressPct">0%</span>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- BEFORE / AFTER -->
+    <div class="card" style="grid-column:1/-1">
+      <div class="card-head">
+        <div class="card-head-icon">◫</div>
+        <span class="card-head-title">Before / After</span>
+        <span style="margin-left:auto;font-family:var(--mono);font-size:0.61rem;color:var(--muted)">drag to compare</span>
+      </div>
+      <div class="card-body">
+
+        <div class="preview-box" id="beforeWrap">
+          <div class="preview-empty">Load an image to begin</div>
+        </div>
+
+        <div class="compare-wrap" id="compareWrap">
+          <canvas id="compareCanvas" class="compare-canvas"></canvas>
+          <div class="c-line" id="compareLine"></div>
+          <div class="c-handle" id="compareHandle">⇄</div>
+          <span class="c-lbl c-lbl-l">Original</span>
+          <span class="c-lbl c-lbl-r">Enhanced</span>
+        </div>
+
+        <div class="out-metrics" id="outputMetrics">
+          <div class="meta-cell"><span class="meta-val" id="outDimVal">—</span><span class="meta-key">Output</span></div>
+          <div class="meta-cell"><span class="meta-val" id="outTimeVal">—</span><span class="meta-key">Time</span></div>
+          <div class="meta-cell"><span class="meta-val" id="outPsnrVal">—</span><span class="meta-key">PSNR est.</span></div>
+        </div>
+
+        <button class="btn-dl" id="downloadBtn">↓ &nbsp;Download Enhanced Image</button>
+      </div>
+    </div>
+
+  </div><!-- /grid -->
+
+  <footer>
+    <div class="footer-tag"><div class="footer-dot"></div>Runs on local GPU &amp; CPU processing</div>
+    <div class="footer-tag"><div class="footer-dot"></div>By Omkar Dash</div>
+  </footer>
+
+</div>
+
+<div class="toast" id="toast"></div>
+<canvas id="glCanvas" style="display:none"></canvas>
+<canvas id="cpuCanvas" style="display:none"></canvas>
+<script src="app.js"></script>
+</body>
+</html>
